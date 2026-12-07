@@ -1,4 +1,5 @@
 """Entity + service integration tests (require Home Assistant + PHACC)."""
+
 from __future__ import annotations
 
 import pytest
@@ -116,18 +117,12 @@ async def test_service_set_channels_forces_manual(
     fake_client.set_light.assert_awaited_with([10, 20, 30, 40])
 
 
-async def test_service_run_program(
-    hass: HomeAssistant, setup_entry, fake_client
-) -> None:
-    await hass.services.async_call(
-        DOMAIN, "run_program", {"program_id": 1}, blocking=True
-    )
+async def test_service_run_program(hass: HomeAssistant, setup_entry, fake_client) -> None:
+    await hass.services.async_call(DOMAIN, "run_program", {"program_id": 1}, blocking=True)
     fake_client.set_current_program.assert_awaited_with(1)
 
 
-async def test_service_create_daily(
-    hass: HomeAssistant, setup_entry, fake_client
-) -> None:
+async def test_service_create_daily(hass: HomeAssistant, setup_entry, fake_client) -> None:
     points = [[{"time": 420, "value": 0}, {"time": 720, "value": 100}]] * 4
     await hass.services.async_call(
         DOMAIN,
@@ -141,9 +136,7 @@ async def test_service_create_daily(
     assert saved["name"] == "Test day"
 
 
-async def test_service_set_timetable(
-    hass: HomeAssistant, setup_entry, fake_client
-) -> None:
+async def test_service_set_timetable(hass: HomeAssistant, setup_entry, fake_client) -> None:
     await hass.services.async_call(
         DOMAIN, "set_timetable", {"monday": 11, "work_mode": 1}, blocking=True
     )
@@ -153,9 +146,7 @@ async def test_service_set_timetable(
     assert tt["workMode"] == 1
 
 
-async def test_light_turn_on_sets_channel(
-    hass: HomeAssistant, setup_entry, fake_client
-) -> None:
+async def test_light_turn_on_sets_channel(hass: HomeAssistant, setup_entry, fake_client) -> None:
     reg = er.async_get(hass)
     eid = reg.async_get_entity_id("light", DOMAIN, "TEST-SN-1_ch3")  # Red
     await hass.services.async_call(

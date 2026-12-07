@@ -1,4 +1,5 @@
 """Config-flow integration tests (require Home Assistant + PHACC)."""
+
 from __future__ import annotations
 
 import pytest
@@ -53,9 +54,7 @@ async def test_user_flow_cannot_connect(hass: HomeAssistant, fake_client) -> Non
 
 
 async def test_already_configured(hass: HomeAssistant, fake_client) -> None:
-    existing = MockConfigEntry(
-        domain=DOMAIN, data={CONF_HOST: "10.10.2.20"}, unique_id="TEST-SN-1"
-    )
+    existing = MockConfigEntry(domain=DOMAIN, data={CONF_HOST: "10.10.2.20"}, unique_id="TEST-SN-1")
     existing.add_to_hass(hass)
 
     result = await hass.config_entries.flow.async_init(

@@ -10,6 +10,7 @@ Supports two modes:
   and the ``pytest_homeassistant_custom_component`` plugin provides the ``hass``
   fixture etc.
 """
+
 from __future__ import annotations
 
 import pathlib
