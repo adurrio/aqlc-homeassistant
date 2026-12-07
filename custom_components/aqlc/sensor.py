@@ -1,4 +1,5 @@
 """Diagnostic sensors for AQLC."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import AqlcCoordinator
 from .entity import AqlcEntity
+from .helpers import program_name_for_id
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,9 +40,11 @@ SENSORS: tuple[AqlcSensorDescription, ...] = (
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda c: round(_system(c).get("temperature:silicon", 0) / 1000, 1)
-        if _system(c).get("temperature:silicon")
-        else None,
+        value_fn=lambda c: (
+            round(_system(c).get("temperature:silicon", 0) / 1000, 1)
+            if _system(c).get("temperature:silicon")
+            else None
+        ),
     ),
     AqlcSensorDescription(
         key="uptime",
@@ -49,29 +53,25 @@ SENSORS: tuple[AqlcSensorDescription, ...] = (
         native_unit_of_measurement=UnitOfTime.SECONDS,
         device_class=SensorDeviceClass.DURATION,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda c: round(_system(c).get("system:uptime", 0) / 1000)
-        if _system(c).get("system:uptime")
-        else None,
+        value_fn=lambda c: (
+            round(_system(c).get("system:uptime", 0) / 1000)
+            if _system(c).get("system:uptime")
+            else None
+        ),
     ),
     AqlcSensorDescription(
         key="firmware",
         translation_key="firmware",
         name="Firmware",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda c: _system(c).get("firmware:version")
-        or c.device_info_raw.get("version"),
+        value_fn=lambda c: _system(c).get("firmware:version") or c.device_info_raw.get("version"),
     ),
     AqlcSensorDescription(
         key="current_program",
         translation_key="current_program",
         name="Current program",
-        value_fn=lambda c: next(
-            (
-                p.get("name")
-                for p in (c.data or {}).get("programs", [])
-                if p.get("id") == (c.data or {}).get("programId")
-            ),
-            None,
+        value_fn=lambda c: program_name_for_id(
+            (c.data or {}).get("programs", []), (c.data or {}).get("programId")
         ),
     ),
 )
@@ -87,9 +87,7 @@ async def async_setup_entry(
 class AqlcSensor(AqlcEntity, SensorEntity):
     entity_description: AqlcSensorDescription
 
-    def __init__(
-        self, coordinator: AqlcCoordinator, description: AqlcSensorDescription
-    ) -> None:
+    def __init__(self, coordinator: AqlcCoordinator, description: AqlcSensorDescription) -> None:
         super().__init__(coordinator)
         self.entity_description = description
         serial = coordinator.device_info_raw.get("serialNo", coordinator.entry.entry_id)

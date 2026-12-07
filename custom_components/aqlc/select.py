@@ -1,4 +1,5 @@
 """Program selector for AQLC."""
+
 from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity

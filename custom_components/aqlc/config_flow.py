@@ -1,10 +1,10 @@
 """Config and options flow for AQLC."""
+
 from __future__ import annotations
 
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -27,29 +27,8 @@ from .const import (
     DEFAULT_MANUAL_PROGRAM_ID,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
-    NAME_HINTS,
 )
-
-
-def _guess_mapping(names: list[str]) -> dict[str, int]:
-    """Best-effort guess of color roles from channel names."""
-    lower = [str(n).lower() for n in names]
-    out: dict[str, int] = {}
-    used: set[int] = set()
-    for key, hints in NAME_HINTS.items():
-        for i, nm in enumerate(lower):
-            if i in used:
-                continue
-            if any(h in nm for h in hints):
-                out[key] = i
-                used.add(i)
-                break
-    out.setdefault(CONF_IDX_RED, 3 if len(names) > 3 else 0)
-    out.setdefault(CONF_IDX_BLUE, 2 if len(names) > 2 else 0)
-    out.setdefault(CONF_IDX_COLD_WHITE, 0)
-    out.setdefault(CONF_IDX_WARM_WHITE, 1 if len(names) > 1 else 0)
-    out[CONF_IDX_GREEN] = -1  # no physical green channel on this hardware
-    return out
+from .helpers import guess_mapping as _guess_mapping
 
 
 class AqlcConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -57,9 +36,7 @@ class AqlcConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             host = user_input[CONF_HOST]
@@ -103,9 +80,7 @@ class AqlcOptionsFlow(OptionsFlow):
     def __init__(self, entry: ConfigEntry) -> None:
         self.entry = entry
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 

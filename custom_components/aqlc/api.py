@@ -4,6 +4,7 @@ The device exposes an unauthenticated JSON REST API. Its HTTP server REQUIRES
 gzip (`Accept-Encoding: gzip`) and returns HTTP 406 otherwise. aiohttp sends
 that header and transparently decompresses, so no special handling is needed.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -42,7 +43,7 @@ class AqlcClient:
                     import json as _json
 
                     return _json.loads(text)
-        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+        except (TimeoutError, aiohttp.ClientError) as err:
             raise AqlcError(f"{method} {path} failed: {err}") from err
 
     # -- reads -------------------------------------------------------------

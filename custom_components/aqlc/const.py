@@ -1,4 +1,5 @@
 """Constants for the AQLC integration."""
+
 from __future__ import annotations
 
 DOMAIN = "aqlc"

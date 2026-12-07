@@ -8,6 +8,7 @@ Exposes:
 Device channel values are 0..100 (%); HA brightness is 0..255.
 Any write first switches the device to the manual program so the value sticks.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -33,14 +34,8 @@ from .const import (
 )
 from .coordinator import AqlcCoordinator
 from .entity import AqlcEntity
-
-
-def _pct_to_255(pct: float) -> int:
-    return max(0, min(255, round(float(pct) * 2.55)))
-
-
-def _255_to_pct(val: float) -> int:
-    return max(0, min(100, round(float(val) / 2.55)))
+from .helpers import pct_to_255 as _pct_to_255
+from .helpers import v255_to_pct as _255_to_pct
 
 
 async def async_setup_entry(
@@ -70,9 +65,7 @@ class _AqlcLightBase(AqlcEntity, LightEntity):
 
     async def _write(self, values: list[int]) -> None:
         await self._ensure_manual()
-        await self.coordinator.client.set_light(
-            [max(0, min(100, int(v))) for v in values]
-        )
+        await self.coordinator.client.set_light([max(0, min(100, int(v))) for v in values])
         await self.coordinator.async_request_refresh()
 
 

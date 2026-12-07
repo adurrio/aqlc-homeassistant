@@ -1,14 +1,13 @@
 """The AQLC Aquarium Light Controller integration."""
+
 from __future__ import annotations
 
 import logging
 
 import voluptuous as vol
-
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import AqlcClient, AqlcError
@@ -22,6 +21,12 @@ from .const import (
     WEEKDAYS,
 )
 from .coordinator import AqlcCoordinator
+from .helpers import (
+    build_daily_program,
+    build_static_program,
+    clamp_pct,
+    merge_timetable,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,9 +94,7 @@ def _resolve_coordinator(hass: HomeAssistant, call: ServiceCall) -> AqlcCoordina
         return entries[entry_id]
     if len(entries) == 1:
         return next(iter(entries.values()))
-    raise vol.Invalid(
-        "Multiple AQLC devices configured; pass 'entry_id' to target one."
-    )
+    raise vol.Invalid("Multiple AQLC devices configured; pass 'entry_id' to target one.")
 
 
 def _async_register_services(hass: HomeAssistant) -> None:
@@ -122,7 +125,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 values[int(k)] = int(v)
         if call.data.get("manual", True):
             await _ensure_manual(coord)
-        await coord.client.set_light([max(0, min(100, int(v))) for v in values])
+        await coord.client.set_light([clamp_pct(v) for v in values])
         await coord.async_request_refresh()
 
     async def run_program(call: ServiceCall) -> None:
@@ -138,31 +141,25 @@ def _async_register_services(hass: HomeAssistant) -> None:
     async def create_static(call: ServiceCall) -> None:
         coord = _resolve_coordinator(hass, call)
         n = coord.num_lights
-        values = [int(x) for x in call.data["value"]][:n]
-        applies = call.data.get("applies_to", [True] * n)[:n]
-        program = {
-            "name": call.data["name"],
-            "type": "STATIC",
-            "pinup": call.data.get("pinup", True),
-            "deletable": True,
-            "data": {"value": values, "appliesTo": [bool(x) for x in applies]},
-        }
+        program = build_static_program(
+            call.data["name"],
+            [int(x) for x in call.data["value"]][:n],
+            call.data.get("applies_to"),
+            call.data.get("pinup", True),
+        )
         await coord.client.save_program(program)
         await coord.async_refresh_programs()
 
     async def create_daily(call: ServiceCall) -> None:
         coord = _resolve_coordinator(hass, call)
         # points: list (per channel) of list of {time:<minutes>, value:<0-100>}
-        points = call.data["points"]
-        program = {
-            "name": call.data["name"],
-            "type": "DAILYG",
-            "pinup": call.data.get("pinup", True),
-            "deletable": True,
-            "data": {"points": points, "effects": call.data.get("effects", [])},
-        }
-        if "id" in call.data:
-            program["id"] = int(call.data["id"])
+        program = build_daily_program(
+            call.data["name"],
+            call.data["points"],
+            call.data.get("pinup", True),
+            call.data.get("effects"),
+            call.data.get("id"),
+        )
         await coord.client.save_program(program)
         await coord.async_refresh_programs()
 
@@ -173,12 +170,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
     async def set_timetable(call: ServiceCall) -> None:
         coord = _resolve_coordinator(hass, call)
-        tt = dict((coord.data or {}).get("timetable", {}))
-        if "work_mode" in call.data:
-            tt["workMode"] = int(call.data["work_mode"])
-        for day in WEEKDAYS:
-            if day in call.data:
-                tt[day] = int(call.data[day])
+        tt = merge_timetable((coord.data or {}).get("timetable", {}), call.data, WEEKDAYS)
         await coord.client.set_basic_timetable(tt)
         await coord.async_refresh_programs()
 
@@ -213,9 +205,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
         DOMAIN,
         "save_program",
         save_program,
-        schema=vol.Schema(
-            {vol.Optional("entry_id"): str, vol.Required("program"): dict}
-        ),
+        schema=vol.Schema({vol.Optional("entry_id"): str, vol.Required("program"): dict}),
     )
     hass.services.async_register(
         DOMAIN,

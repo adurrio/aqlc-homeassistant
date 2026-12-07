@@ -1,4 +1,5 @@
 """Base entity for AQLC."""
+
 from __future__ import annotations
 
 from homeassistant.helpers.device_info import DeviceInfo
