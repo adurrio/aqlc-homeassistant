@@ -1,0 +1,185 @@
+set_channels:
+  name: Set channels
+  description: >
+    Set per-channel brightness (0-100%). By default first switches the device
+    to the manual program so the values stick.
+  fields:
+    entry_id:
+      name: Device (entry_id)
+      description: Target device when more than one AQLC is configured.
+      required: false
+      selector:
+        text:
+    values:
+      name: Values
+      description: "List of 0-100 values, one per channel in device order, e.g. [50,30,10,0]."
+      required: false
+      example: "[50, 30, 10, 0]"
+      selector:
+        object:
+    channels:
+      name: Channels (by index)
+      description: 'Map of channel index to value, e.g. {"2": 40}. Unlisted channels keep their value.'
+      required: false
+      example: '{"0": 60, "2": 40}'
+      selector:
+        object:
+    manual:
+      name: Force manual program
+      description: Switch to the manual program first (recommended).
+      required: false
+      default: true
+      selector:
+        boolean:
+
+run_program:
+  name: Run program
+  description: Activate a program/scene by id.
+  fields:
+    entry_id: &entry
+      name: Device (entry_id)
+      required: false
+      selector:
+        text:
+    program_id:
+      name: Program id
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+
+create_static:
+  name: Create static scene
+  description: Create a STATIC program (fixed per-channel values).
+  fields:
+    entry_id: *entry
+    name:
+      name: Name
+      required: true
+      selector:
+        text:
+    value:
+      name: Values
+      description: Per-channel 0-100 values.
+      required: true
+      example: "[80, 20, 10, 0]"
+      selector:
+        object:
+    applies_to:
+      name: Applies to
+      description: Per-channel booleans; channels set to false are left untouched.
+      required: false
+      example: "[true, true, true, true]"
+      selector:
+        object:
+    pinup:
+      name: Pin to dashboard
+      required: false
+      default: true
+      selector:
+        boolean:
+
+create_daily:
+  name: Create daily schedule
+  description: >
+    Create or update a DAILYG program: per-channel list of points
+    {time: <minutes from midnight>, value: <0-100>}. This is the device's
+    native daily light curve (sunrise/sunset etc.).
+  fields:
+    entry_id: *entry
+    id:
+      name: Program id (to overwrite)
+      description: Omit to create a new program; set to overwrite an existing one.
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+    name:
+      name: Name
+      required: true
+      selector:
+        text:
+    points:
+      name: Points (per channel)
+      description: >
+        List with one entry per channel; each entry is a list of
+        {time, value}. time is minutes from midnight (e.g. 720 = 12:00).
+      required: true
+      example: >
+        [[{"time":420,"value":0},{"time":720,"value":100},{"time":1260,"value":0}],
+         [{"time":420,"value":0},{"time":720,"value":80},{"time":1260,"value":0}],
+         [{"time":420,"value":0},{"time":720,"value":40},{"time":1260,"value":0}],
+         [{"time":420,"value":0},{"time":720,"value":60},{"time":1260,"value":0}]]
+      selector:
+        object:
+    pinup:
+      name: Pin to dashboard
+      required: false
+      default: true
+      selector:
+        boolean:
+
+save_program:
+  name: Save raw program
+  description: Advanced - create/update a program from a raw object (any type).
+  fields:
+    entry_id: *entry
+    program:
+      name: Program object
+      description: "{id?, name, type, data, pinup, deletable} as returned by the device."
+      required: true
+      selector:
+        object:
+
+delete_program:
+  name: Delete program
+  description: Delete a deletable program by id.
+  fields:
+    entry_id: *entry
+    program_id:
+      name: Program id
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+
+set_timetable:
+  name: Set weekly timetable
+  description: >
+    Assign a program id to each weekday and/or set the work mode
+    (0 = schedule off).
+  fields:
+    entry_id: *entry
+    work_mode:
+      name: Work mode
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 2
+          mode: box
+    monday: &day
+      name: Monday
+      required: false
+      selector:
+        number:
+          min: 1
+          max: 999
+          mode: box
+    tuesday: *day
+    wednesday: *day
+    thursday: *day
+    friday: *day
+    saturday: *day
+    sunday: *day
+
+restart:
+  name: Restart device
+  fields:
+    entry_id: *entry

@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sterownik AQLC",
+        "description": "Podaj adres IP lub nazwę hosta sterownika AQLC.",
+        "data": {
+          "host": "Host / IP"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się ze sterownikiem pod tym adresem."
+    },
+    "abort": {
+      "already_configured": "Ten sterownik jest już skonfigurowany."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje AQLC",
+        "description": "Interwał odpytywania, id programu ręcznego oraz który indeks kanału urządzenia odpowiada roli koloru w zbiorczej encji Color (-1 = brak).",
+        "data": {
+          "scan_interval": "Interwał odpytywania (s)",
+          "manual_program_id": "Id programu ręcznego",
+          "idx_red": "Indeks kanału Red",
+          "idx_green": "Indeks kanału Green",
+          "idx_blue": "Indeks kanału Blue",
+          "idx_cold_white": "Indeks kanału zimny biały (CW)",
+          "idx_warm_white": "Indeks kanału WFS / ciepły biały"
+        }
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "color": { "name": "Kolor" }
+    },
+    "select": {
+      "program": { "name": "Program" }
+    },
+    "sensor": {
+      "silicon_temp": { "name": "Temperatura SoC" },
+      "uptime": { "name": "Czas pracy" },
+      "firmware": { "name": "Firmware" },
+      "current_program": { "name": "Aktywny program" }
+    }
+  }
+}

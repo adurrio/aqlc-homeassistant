@@ -1,0 +1,50 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "AQLC controller",
+        "description": "Enter the IP address or hostname of the AQLC controller.",
+        "data": {
+          "host": "Host / IP"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the controller at this address."
+    },
+    "abort": {
+      "already_configured": "This controller is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "AQLC options",
+        "description": "Polling interval, manual program id, and which device channel maps to each colour role of the aggregated Color light (-1 = none).",
+        "data": {
+          "scan_interval": "Scan interval (s)",
+          "manual_program_id": "Manual program id",
+          "idx_red": "Red channel index",
+          "idx_green": "Green channel index",
+          "idx_blue": "Blue channel index",
+          "idx_cold_white": "Cold white channel index",
+          "idx_warm_white": "Warm white / WFS channel index"
+        }
+      }
+    }
+  },
+  "entity": {
+    "light": {
+      "color": { "name": "Color" }
+    },
+    "select": {
+      "program": { "name": "Program" }
+    },
+    "sensor": {
+      "silicon_temp": { "name": "SoC temperature" },
+      "uptime": { "name": "Uptime" },
+      "firmware": { "name": "Firmware" },
+      "current_program": { "name": "Current program" }
+    }
+  }
+}

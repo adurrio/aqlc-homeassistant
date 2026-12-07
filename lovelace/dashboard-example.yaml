@@ -1,0 +1,58 @@
+# Przykładowy widok Lovelace dla AQLC.
+# Wklej jako nowy widok (zakładkę) w trybie YAML dashboardu, albo użyj jako
+# podgląd konfiguracji kart. Zastąp entity_id, jeśli u Ciebie inne.
+#
+# Wymaga zasobu (Ustawienia -> Dashboardy -> Zasoby):
+#   URL: /local/aqlc-schedule-card.js    Typ: Moduł JavaScript
+
+title: Akwarium
+path: aqlc
+icon: mdi:fishbowl
+cards:
+  - type: light
+    entity: light.aqlc_color
+    name: Kolor (miks)
+
+  - type: entities
+    title: Kanały
+    entities:
+      - entity: light.aqlc_white
+        name: White / CW
+      - entity: light.aqlc_wfs
+        name: WFS
+      - entity: light.aqlc_blue
+        name: Blue
+      - entity: light.aqlc_red
+        name: Red
+      - type: section
+      - entity: select.aqlc_program
+        name: Program / scena
+      - entity: sensor.aqlc_current_program
+        name: Aktywny program
+
+  - type: custom:aqlc-schedule-card
+    # entry_id: <opcjonalnie, gdy masz wiele urządzeń>
+    names: ["White", "WFS", "Blue", "Red"]
+    colors: ["#e8e8e8", "#ffd27f", "#3a7bff", "#ff4d4d"]
+
+  - type: entities
+    title: Diagnostyka
+    entities:
+      - sensor.aqlc_soc_temperature
+      - sensor.aqlc_uptime
+      - sensor.aqlc_firmware
+
+  - type: glance
+    title: Szybkie sceny
+    entities:
+      - entity: select.aqlc_program
+
+  # Przykład przycisku ustawiającego kanały ręcznie:
+  - type: button
+    name: Zachód słońca
+    icon: mdi:weather-sunset
+    tap_action:
+      action: call-service
+      service: aqlc.set_channels
+      data:
+        values: [10, 30, 5, 40]
