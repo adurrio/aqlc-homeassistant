@@ -118,6 +118,35 @@ async def test_set_basic_timetable(client, session):
 
 
 @pytest.mark.asyncio
+async def test_set_settings_lights_puts_full_body(client, session):
+    body = {"names": ["A", "B"], "gamma": 1.8}
+    await client.set_settings_lights(body)
+    call = session.calls[-1]
+    assert call["method"] == "PUT"
+    assert call["url"].endswith("/settings/lights")
+    assert call["json"] == body
+
+
+@pytest.mark.asyncio
+async def test_set_gamma_read_modify_write_preserves_names(client, session):
+    session.set("GET", "/settings/lights", body='{"names": ["White", "WFS"], "gamma": 2.2}')
+    await client.set_gamma(1.5)
+    # last call must be the PUT with names preserved and gamma updated
+    put = session.calls[-1]
+    assert put["method"] == "PUT"
+    assert put["url"].endswith("/settings/lights")
+    assert put["json"]["names"] == ["White", "WFS"]
+    assert put["json"]["gamma"] == 1.5
+
+
+@pytest.mark.asyncio
+async def test_set_gamma_rounds_to_two_decimals(client, session):
+    session.set("GET", "/settings/lights", body='{"names": [], "gamma": 2.2}')
+    await client.set_gamma(1.8349)
+    assert session.calls[-1]["json"]["gamma"] == 1.83
+
+
+@pytest.mark.asyncio
 async def test_get_parses_json(client, session):
     session.set("GET", "/summary", body='{"programId": 4, "lights": [0,1,2,3]}')
     data = await client.summary()

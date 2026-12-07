@@ -19,6 +19,7 @@ Home Assistant
        ├─ AqlcCoordinator      ── polling co ~10 s: summary + co ~60 s programs/timetable/system
        ├─ light.*  (4× kanał mono + 1× Color rgbww)
        ├─ select.aqlc_program  (programy/sceny czytane na żywo z urządzenia)
+       ├─ number.aqlc_gamma    (współczynnik korekcji gamma, 1.0–9.9)
        ├─ sensor.* (temp SoC, uptime, firmware, aktywny program)
        └─ usługi aqlc.* (set_channels, run_program, create_static, create_daily,
                          save_program, delete_program, set_timetable, restart)
@@ -70,6 +71,7 @@ Blue, zimny biały, WFS; `-1` = brak — na tym sprzęcie nie ma kanału Green).
 | `light.aqlc_<nazwa>` ×4 | niezależne kanały (jasność) |
 | `light.aqlc_color` | zbiorczy miks kolorów (`rgbww`: R, B, zimny biały=CW, ciepły=WFS) |
 | `select.aqlc_program` | wybór programu / sceny |
+| `number.aqlc_gamma` | współczynnik korekcji gamma (1.0 = liniowo, 2.2 = domyślnie); wyższy = płynniejszy dół ściemniania, mniej światła przy tym samym % |
 | `sensor.aqlc_soc_temperature` | temperatura układu |
 | `sensor.aqlc_uptime` / `aqlc_firmware` / `aqlc_current_program` | diagnostyka |
 
@@ -121,17 +123,44 @@ data:
 1. Skopiuj `www/aqlc-schedule-card.js` do `config/www/`.
 2. Dashboard → Zasoby → dodaj `/local/aqlc-schedule-card.js` jako **Moduł**.
 3. Dodaj kartę `type: custom:aqlc-schedule-card` (patrz
-   `lovelace/dashboard-example.yaml`). Rysujesz krzywe per kanał i klikasz
-   **Zapisz do urządzenia** — karta woła `aqlc.create_daily`.
+   `lovelace/dashboard-example.yaml`).
+
+Edytor graficzny (jak na urządzeniu): **przeciągasz kropki** na wykresie, aby
+zmienić krzywą aktywnego kanału, **klikasz wykres**, aby dodać punkt, a
+**podwójny klik na kropkę** usuwa ją. Wszystkie kanały są widoczne nałożone na
+siebie (miks kolorów); tabelka pod spodem pozwala wpisać czas/% dokładnie. Klik
+**Zapisz do urządzenia** woła `aqlc.create_daily` i zapisuje program w AQLC.
+
+Opcje karty: `snap` (skok czasu w minutach, domyślnie 5), `names`, `colors`,
+`entry_id`.
 
 ---
 
 ## Mapa REST API urządzenia (referencja)
 
-`GET` summary / systemInfo / welcome / light / currentProgram / programs /
-programs/{id} / basicTimetable / settings/lights · `PUT` light `{"values":[..]}`
-· `PUT` currentProgram `{"id":N}` · `POST` programs (nowy) · `PUT` programs/{id}
-(edycja) · `DELETE` programs/{id} · `PUT` basicTimetable · `PUT` command/restart.
+Pełna mapa endpointów (z rozpoznania bundle'a Angulara + sondowania):
+
+| Endpoint | Metody | Opis / uwagi |
+|---|---|---|
+| `summary` | GET | stan na żywo (lights, programId, temp) |
+| `systemInfo` | GET | temp SoC, heap, uptime, pwm (max/gamma), sieć, firmware |
+| `deviceInfo` / `welcome` | GET | model, S/N, nazwy kanałów |
+| `light` | GET / PUT | `{"values":[0..100]×4}` |
+| `currentProgram` | GET / PUT | `{"id":N}` |
+| `programs` / `programs/{id}` | GET / POST / PUT / DELETE | CRUD programów |
+| `basicTimetable` | GET / PUT | przypisanie programów do dni |
+| `settings/lights` | GET / PUT | **nazwy kanałów + gamma** (zapis całego obiektu) |
+| `settings/time` | GET / PUT | data / czas / strefa |
+| `settings/net` | GET / PUT | ⚠️ ustawienia IP (ryzyko utraty łączności) |
+| `settings/wifista` | GET / PUT | ⚠️ SSID/hasło Wi-Fi |
+| `settings/button` | GET / PUT | akcje przycisku (krótki/długi) |
+| `settings/extin` (+ `extinsa`, `keyboardt1`) | GET / PUT / PATCH | wejście zewnętrzne |
+| `irs` / `irs/{id}` / `irlearn` | GET / PUT | piloty IR (uczenie kodów → program) |
+| `wifiScan` | GET | skan sieci Wi-Fi |
+| `latestFirmwareVersion` | GET | aktualna vs najnowsza wersja (OTA zdalne) |
+| `upgradeProgress` | GET | postęp OTA |
+| `syslog` | GET | logi urządzenia |
+| `command/timesync` / `command/restart` | PUT | synchronizacja czasu / restart |
 
 Typy programów: `MANUAL`, `BUILTIN`, `STATIC` (`{value, appliesTo}`), `DAILYG`
 (`{points:[[{time,value}]], effects}`), `FADEINOUT`, `STORM`.

@@ -4,6 +4,9 @@
  * with per-channel colour mixing, then save them to the controller via the
  * aqlc.create_daily service.
  *
+ * Graphical editor: drag the dots on the active channel's curve, click on the
+ * graph to add a point, or edit values precisely in the table below.
+ *
  * Install: copy to <config>/www/aqlc-schedule-card.js and add as a dashboard
  * resource (URL /local/aqlc-schedule-card.js, type: module).
  *
@@ -12,9 +15,12 @@
  *   entry_id: <your aqlc config entry id>   # optional if only one device
  *   names: ["White","WFS","Blue","Red"]     # optional display names
  *   colors: ["#f5f5f5","#ffd27f","#3a7bff","#ff4d4d"]  # optional per-channel
+ *   snap: 5                                  # optional time snap in minutes
  */
 
 const DEFAULT_COLORS = ["#dddddd", "#ffcc66", "#3a7bff", "#ff4d4d", "#66ff99"];
+const W = 720;
+const H = 260;
 
 class AqlcScheduleCard extends HTMLElement {
   setConfig(config) {
@@ -23,6 +29,7 @@ class AqlcScheduleCard extends HTMLElement {
     this._active = 0;
     this._name = "Nowy harmonogram";
     this._rendered = false;
+    this._drag = null; // {index}
   }
 
   set hass(hass) {
@@ -38,6 +45,11 @@ class AqlcScheduleCard extends HTMLElement {
 
   _colors() {
     return this._config.colors || DEFAULT_COLORS;
+  }
+
+  _snap() {
+    const s = parseInt(this._config.snap, 10);
+    return Number.isFinite(s) && s > 0 ? s : 5;
   }
 
   _initChannels() {
@@ -60,47 +72,73 @@ class AqlcScheduleCard extends HTMLElement {
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
 
-  _curvePath(points, w, h) {
+  _sorted(points) {
+    return [...points].sort((a, b) => a.time - b.time);
+  }
+
+  _curvePath(points) {
     if (!points.length) return "";
-    const sorted = [...points].sort((a, b) => a.time - b.time);
-    return sorted
+    return this._sorted(points)
       .map((p, i) => {
-        const x = (p.time / 1440) * w;
-        const y = h - (p.value / 100) * h;
+        const x = (p.time / 1440) * W;
+        const y = H - (p.value / 100) * H;
         return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(" ");
+  }
+
+  // Map a pointer event to {time, value} inside the stretched (preserveAspectRatio=none) SVG.
+  _eventToPoint(evt, svg) {
+    const rect = svg.getBoundingClientRect();
+    const px = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
+    const py = Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height));
+    const snap = this._snap();
+    let time = Math.round((px * 1440) / snap) * snap;
+    time = Math.max(0, Math.min(1440, time));
+    const value = Math.max(0, Math.min(100, Math.round((1 - py) * 100)));
+    return { time, value };
   }
 
   _render() {
     if (!this._hass) return;
     const names = this._names();
     const colors = this._colors();
-    const w = 520;
-    const h = 150;
+    const activeColor = colors[this._active] || "#888";
 
     const ch = this._channels[this._active];
-    const rows = ch.points
-      .map(
-        (p, i) => `
+    const rows = this._sorted(ch.points)
+      .map((p) => {
+        const i = ch.points.indexOf(p);
+        return `
         <tr>
           <td><input data-i="${i}" data-k="time" type="number" min="0" max="1440" value="${p.time}" class="num"></td>
           <td class="t">${this._fmt(p.time)}</td>
           <td><input data-i="${i}" data-k="value" type="number" min="0" max="100" value="${p.value}" class="num"></td>
           <td><button data-del="${i}" class="del">✕</button></td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join("");
 
     const overlays = this._channels
       .map(
         (c, idx) =>
-          `<path d="${this._curvePath(c.points, w, h)}" fill="none" stroke="${
+          `<path d="${this._curvePath(c.points)}" fill="none" stroke="${
             colors[idx] || "#888"
-          }" stroke-width="${idx === this._active ? 3 : 1.2}" opacity="${
-            idx === this._active ? 1 : 0.4
+          }" stroke-width="${idx === this._active ? 2.5 : 1.2}" opacity="${
+            idx === this._active ? 1 : 0.35
           }"/>`
       )
+      .join("");
+
+    // Draggable dots for the active channel only.
+    const dots = ch.points
+      .map((p, i) => {
+        const x = (p.time / 1440) * W;
+        const y = H - (p.value / 100) * H;
+        return `<circle class="dot" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(
+          1
+        )}" r="7" fill="${activeColor}" stroke="#000" stroke-width="1.5"/>`;
+      })
       .join("");
 
     const tabs = names
@@ -114,10 +152,10 @@ class AqlcScheduleCard extends HTMLElement {
     const grid = [0, 360, 720, 1080, 1440]
       .map(
         (t) =>
-          `<line x1="${(t / 1440) * w}" y1="0" x2="${
-            (t / 1440) * w
-          }" y2="${h}" stroke="var(--divider-color,#444)" stroke-width="0.5"/>
-           <text x="${(t / 1440) * w + 2}" y="${h - 2}" font-size="9" fill="var(--secondary-text-color,#999)">${this._fmt(
+          `<line x1="${(t / 1440) * W}" y1="0" x2="${
+            (t / 1440) * W
+          }" y2="${H}" stroke="var(--divider-color,#444)" stroke-width="0.5"/>
+           <text x="${(t / 1440) * W + 2}" y="${H - 3}" font-size="11" fill="var(--secondary-text-color,#999)">${this._fmt(
             t % 1440
           )}</text>`
       )
@@ -130,6 +168,7 @@ class AqlcScheduleCard extends HTMLElement {
           .tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
           .tab{padding:4px 10px;border:2px solid;border-radius:14px;background:transparent;color:var(--primary-text-color);cursor:pointer}
           .tab.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
+          .hint{font-size:12px;color:var(--secondary-text-color);margin:6px 2px 0}
           table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
           td{padding:2px 4px}
           .num{width:70px}
@@ -138,11 +177,16 @@ class AqlcScheduleCard extends HTMLElement {
           .bar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
           input.name{flex:1;min-width:160px;padding:4px}
           button.act{padding:6px 12px;border:none;border-radius:6px;background:var(--primary-color);color:var(--text-primary-color,#fff);cursor:pointer}
-          svg{background:var(--card-background-color);border:1px solid var(--divider-color,#444);border-radius:6px;width:100%}
+          svg{background:var(--card-background-color);border:1px solid var(--divider-color,#444);border-radius:6px;width:100%;touch-action:none}
+          .dot{cursor:grab}
+          .dot:active{cursor:grabbing}
         </style>
         <div class="wrap">
           <div class="tabs">${tabs}</div>
-          <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${grid}${overlays}</svg>
+          <svg id="graph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+            ${grid}${overlays}${dots}
+          </svg>
+          <div class="hint">Przeciągnij kropki, aby zmienić krzywą. Kliknij wykres, aby dodać punkt. Podwójny klik na kropkę usuwa ją.</div>
           <table>
             <tr><th>min</th><th>czas</th><th>%</th><th></th></tr>
             ${rows}
@@ -155,12 +199,20 @@ class AqlcScheduleCard extends HTMLElement {
         </div>
       </ha-card>`;
 
+    this._bind();
+    this._rendered = true;
+  }
+
+  _bind() {
+    const svg = this.querySelector("#graph");
+
     this.querySelectorAll(".tab").forEach((b) =>
       b.addEventListener("click", () => {
         this._active = +b.dataset.tab;
         this._render();
       })
     );
+
     this.querySelectorAll("input.num").forEach((inp) =>
       inp.addEventListener("change", () => {
         const i = +inp.dataset.i;
@@ -171,25 +223,87 @@ class AqlcScheduleCard extends HTMLElement {
         this._render();
       })
     );
+
     this.querySelectorAll(".del").forEach((b) =>
       b.addEventListener("click", () => {
         this._channels[this._active].points.splice(+b.dataset.del, 1);
         this._render();
       })
     );
+
     this.querySelector("#add").addEventListener("click", () => {
       this._channels[this._active].points.push({ time: 720, value: 50 });
       this._render();
     });
+
     const nameInp = this.querySelector("#pname");
     nameInp.addEventListener("input", () => (this._name = nameInp.value));
     this.querySelector("#save").addEventListener("click", () => this._save());
-    this._rendered = true;
+
+    // --- drag + add-on-click on the graph ---
+    const dots = this.querySelectorAll(".dot");
+    dots.forEach((dot) => {
+      dot.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        this._drag = { index: +dot.dataset.i, moved: false };
+        dot.setPointerCapture(e.pointerId);
+      });
+      dot.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        if (this._channels[this._active].points.length > 1) {
+          this._channels[this._active].points.splice(+dot.dataset.i, 1);
+          this._render();
+        }
+      });
+    });
+
+    svg.addEventListener("pointermove", (e) => {
+      if (!this._drag) return;
+      const pt = this._eventToPoint(e, svg);
+      const p = this._channels[this._active].points[this._drag.index];
+      p.time = pt.time;
+      p.value = pt.value;
+      this._drag.moved = true;
+      this._redrawActive(svg);
+    });
+
+    const endDrag = () => {
+      if (this._drag) {
+        const moved = this._drag.moved;
+        this._drag = null;
+        if (moved) this._render(); // rebuild table + sync
+      }
+    };
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+
+    // Click on empty graph area adds a point to the active channel.
+    svg.addEventListener("click", (e) => {
+      if (e.target.classList.contains("dot")) return;
+      if (this._drag) return;
+      const pt = this._eventToPoint(e, svg);
+      this._channels[this._active].points.push(pt);
+      this._render();
+    });
+  }
+
+  // Live update during drag without a full re-render (keeps pointer capture).
+  _redrawActive(svg) {
+    const idx = this._active;
+    const ch = this._channels[idx];
+    const paths = svg.querySelectorAll("path");
+    if (paths[idx]) paths[idx].setAttribute("d", this._curvePath(ch.points));
+    const dot = svg.querySelector(`.dot[data-i="${this._drag.index}"]`);
+    if (dot) {
+      const p = ch.points[this._drag.index];
+      dot.setAttribute("cx", ((p.time / 1440) * W).toFixed(1));
+      dot.setAttribute("cy", (H - (p.value / 100) * H).toFixed(1));
+    }
   }
 
   _save() {
     const points = this._channels.map((c) =>
-      [...c.points].sort((a, b) => a.time - b.time).map((p) => ({ time: p.time, value: p.value }))
+      this._sorted(c.points).map((p) => ({ time: p.time, value: p.value }))
     );
     const data = { name: this._name || "Harmonogram", points };
     if (this._config.entry_id) data.entry_id = this._config.entry_id;
@@ -206,7 +320,7 @@ class AqlcScheduleCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 6;
+    return 7;
   }
 }
 
@@ -215,5 +329,5 @@ window.customCards = window.customCards || [];
 window.customCards.push({
   type: "aqlc-schedule-card",
   name: "AQLC Schedule Card",
-  description: "Edytor dobowych krzywych świateł AQLC (DAILYG).",
+  description: "Graficzny edytor dobowych krzywych świateł AQLC (DAILYG).",
 });

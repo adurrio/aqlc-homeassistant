@@ -19,6 +19,11 @@ DEFAULT_SCAN_INTERVAL = 10  # seconds
 # On this hardware the built-in "manual" program has id 1.
 DEFAULT_MANUAL_PROGRAM_ID = 1
 
+# Gamma correction factor bounds (device web UI uses max 9.9, step 0.1).
+GAMMA_MIN = 1.0
+GAMMA_MAX = 9.9
+GAMMA_STEP = 0.1
+
 # Program types reported by the device
 PROGRAM_TYPE_MANUAL = "MANUAL"
 PROGRAM_TYPE_BUILTIN = "BUILTIN"

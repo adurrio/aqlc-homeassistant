@@ -40,6 +40,9 @@
     "select": {
       "program": { "name": "Program" }
     },
+    "number": {
+      "gamma": { "name": "Gamma" }
+    },
     "sensor": {
       "silicon_temp": { "name": "SoC temperature" },
       "uptime": { "name": "Uptime" },

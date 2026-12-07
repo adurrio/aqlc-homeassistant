@@ -77,16 +77,37 @@ class AqlcCoordinator(DataUpdateCoordinator[dict]):
             if slow or "programs" not in (self.data or {}):
                 data["programs"] = await self.client.programs()
                 data["timetable"] = await self.client.basic_timetable()
-                data["names"] = (await self.client.settings_lights()).get("names")
+                lights_settings = await self.client.settings_lights()
+                data["lights_settings"] = lights_settings or {}
+                data["names"] = (lights_settings or {}).get("names")
                 data["system"] = await self.client.system_info()
             else:
                 prev = self.data or {}
-                for k in ("programs", "timetable", "names", "system"):
+                for k in ("programs", "timetable", "names", "lights_settings", "system"):
                     if k in prev:
                         data[k] = prev[k]
             return data
         except AqlcError as err:
             raise UpdateFailed(str(err)) from err
+
+    @property
+    def gamma(self) -> float | None:
+        settings = (self.data or {}).get("lights_settings") or {}
+        value = settings.get("gamma")
+        return float(value) if value is not None else None
+
+    async def async_refresh_lights_settings(self) -> None:
+        """Re-read light settings (names + gamma) after a write."""
+        try:
+            settings = await self.client.settings_lights()
+            if self.data is None:
+                await self.async_request_refresh()
+                return
+            self.data["lights_settings"] = settings or {}
+            self.data["names"] = (settings or {}).get("names")
+            self.async_update_listeners()
+        except AqlcError as err:  # pragma: no cover - best effort
+            _LOGGER.warning("Could not refresh light settings: %s", err)
 
     async def async_refresh_programs(self) -> None:
         """Force refresh of programs + timetable after a write."""

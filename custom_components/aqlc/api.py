@@ -65,6 +65,15 @@ class AqlcClient:
     async def settings_lights(self) -> dict:
         return await self._request("GET", "settings/lights")
 
+    async def settings_time(self) -> dict:
+        return await self._request("GET", "settings/time")
+
+    async def latest_firmware_version(self) -> dict:
+        return await self._request("GET", "latestFirmwareVersion")
+
+    async def upgrade_progress(self) -> dict:
+        return await self._request("GET", "upgradeProgress")
+
     async def current_program(self) -> dict:
         return await self._request("GET", "currentProgram")
 
@@ -101,6 +110,21 @@ class AqlcClient:
 
     async def set_basic_timetable(self, timetable: dict) -> Any:
         return await self._request("PUT", "basicTimetable", timetable)
+
+    async def set_settings_lights(self, settings: dict) -> Any:
+        """Write the full light-settings object: {"names": [...], "gamma": <float>}.
+
+        The device stores the body wholesale, so callers must send the complete
+        object (do a read-modify-write to avoid dropping fields such as names).
+        """
+        return await self._request("PUT", "settings/lights", settings)
+
+    async def set_gamma(self, gamma: float) -> Any:
+        """Read-modify-write just the gamma correction factor."""
+        current = await self.settings_lights()
+        current = dict(current or {})
+        current["gamma"] = round(float(gamma), 2)
+        return await self.set_settings_lights(current)
 
     async def restart(self) -> Any:
         return await self._request("PUT", "command/restart", {"id": "restart"})
