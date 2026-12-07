@@ -1,0 +1,2 @@
+# Pulls a compatible Home Assistant + test harness for integration tests.
+pytest-homeassistant-custom-component>=0.13
