@@ -72,6 +72,17 @@ class AqlcScheduleCard extends HTMLElement {
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
   }
 
+  // HH:MM value for a <input type="time"> (clamped to 00:00..23:59).
+  _hhmm(min) {
+    return this._fmt(Math.max(0, Math.min(1439, Math.round(min))));
+  }
+
+  // Parse "HH:MM" from a time input back into minutes-from-midnight (0..1440).
+  _parseHhmm(str) {
+    const [h, m] = (str || "0:0").split(":").map((x) => parseInt(x, 10) || 0);
+    return Math.max(0, Math.min(1440, h * 60 + m));
+  }
+
   _sorted(points) {
     return [...points].sort((a, b) => a.time - b.time);
   }
@@ -111,8 +122,7 @@ class AqlcScheduleCard extends HTMLElement {
         const i = ch.points.indexOf(p);
         return `
         <tr>
-          <td><input data-i="${i}" data-k="time" type="number" min="0" max="1440" value="${p.time}" class="num"></td>
-          <td class="t">${this._fmt(p.time)}</td>
+          <td><input data-i="${i}" data-k="time" type="time" value="${this._hhmm(p.time)}" class="tnum"></td>
           <td><input data-i="${i}" data-k="value" type="number" min="0" max="100" value="${p.value}" class="num"></td>
           <td><button data-del="${i}" class="del">✕</button></td>
         </tr>`;
@@ -172,7 +182,7 @@ class AqlcScheduleCard extends HTMLElement {
           table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
           td{padding:2px 4px}
           .num{width:70px}
-          .t{color:var(--secondary-text-color);width:46px}
+          .tnum{width:104px;color-scheme:dark}
           .del{background:transparent;border:none;color:var(--error-color,#c33);cursor:pointer}
           .bar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
           input.name{flex:1;min-width:160px;padding:4px}
@@ -188,7 +198,7 @@ class AqlcScheduleCard extends HTMLElement {
           </svg>
           <div class="hint">Przeciągnij kropki, aby zmienić krzywą. Kliknij wykres, aby dodać punkt. Podwójny klik na kropkę usuwa ją.</div>
           <table>
-            <tr><th>min</th><th>czas</th><th>%</th><th></th></tr>
+            <tr><th>godzina</th><th>%</th><th></th></tr>
             ${rows}
           </table>
           <button class="act" id="add">+ punkt</button>
@@ -213,13 +223,16 @@ class AqlcScheduleCard extends HTMLElement {
       })
     );
 
-    this.querySelectorAll("input.num").forEach((inp) =>
+    this.querySelectorAll("input[data-i]").forEach((inp) =>
       inp.addEventListener("change", () => {
         const i = +inp.dataset.i;
         const k = inp.dataset.k;
-        let v = parseInt(inp.value, 10) || 0;
-        v = k === "time" ? Math.max(0, Math.min(1440, v)) : Math.max(0, Math.min(100, v));
-        this._channels[this._active].points[i][k] = v;
+        const p = this._channels[this._active].points[i];
+        if (k === "time") {
+          p.time = this._parseHhmm(inp.value);
+        } else {
+          p.value = Math.max(0, Math.min(100, parseInt(inp.value, 10) || 0));
+        }
         this._render();
       })
     );
